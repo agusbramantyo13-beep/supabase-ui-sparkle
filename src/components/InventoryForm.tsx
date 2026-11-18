@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ChevronsUpDown } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,6 +27,7 @@ interface InventoryFormProps {
 export function InventoryForm({ open, onOpenChange, onSuccess, type }: InventoryFormProps) {
   const [variants, setVariants] = useState<ProductVariant[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [formData, setFormData] = useState({
     variant_id: "",
     quantity: "",
@@ -35,6 +37,7 @@ export function InventoryForm({ open, onOpenChange, onSuccess, type }: Inventory
   const { toast } = useToast();
   const { currentStoreId } = useStore();
 
+  const selectedVariant = variants.find(v => v.id === formData.variant_id);
   const filteredVariants = variants.filter(v =>
     v.product_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     v.name.toLowerCase().includes(searchQuery.toLowerCase())
@@ -53,6 +56,7 @@ export function InventoryForm({ open, onOpenChange, onSuccess, type }: Inventory
       reason: ""
     });
     setSearchQuery("");
+    setPickerOpen(false);
   }, [open]);
 
   const fetchVariants = async () => {
@@ -187,36 +191,62 @@ export function InventoryForm({ open, onOpenChange, onSuccess, type }: Inventory
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <Label htmlFor="variant">Varian Produk *</Label>
-            <Select
-              value={formData.variant_id}
-              onValueChange={(value) => setFormData({ ...formData, variant_id: value })}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Pilih varian produk" />
-              </SelectTrigger>
-              <SelectContent className="max-h-72">
-                <div className="sticky top-0 bg-popover z-10 p-2 border-b">
+            <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={pickerOpen}
+                  className="h-auto min-h-9 w-full justify-between whitespace-normal break-words text-left"
+                >
+                  <span className="line-clamp-2">
+                    {selectedVariant
+                      ? `${selectedVariant.product_name} - ${selectedVariant.name}`
+                      : "Pilih varian produk"}
+                  </span>
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                <div className="p-2 border-b">
                   <Input
                     placeholder="Cari produk..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="h-8 text-sm"
+                    className="h-9 text-base md:text-sm"
                     autoComplete="off"
+                    autoCorrect="off"
                   />
                 </div>
-                {filteredVariants.length > 0 ? (
-                  filteredVariants.map((variant) => (
-                    <SelectItem key={variant.id} value={variant.id}>
-                      {variant.product_name} - {variant.name}
-                    </SelectItem>
-                  ))
-                ) : (
-                  <div className="px-2 py-3 text-sm text-muted-foreground text-center">
-                    Tidak ada produk ditemukan
-                  </div>
-                )}
-              </SelectContent>
-            </Select>
+                <div
+                  className="max-h-60 overflow-y-auto"
+                  onTouchMove={(e) => e.stopPropagation()}
+                  onWheel={(e) => e.stopPropagation()}
+                >
+                  {filteredVariants.length > 0 ? (
+                    filteredVariants.map((variant) => (
+                      <button
+                        key={variant.id}
+                        type="button"
+                        onClick={() => {
+                          setFormData({ ...formData, variant_id: variant.id });
+                          setPickerOpen(false);
+                          setSearchQuery("");
+                        }}
+                        className="w-full px-3 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+                      >
+                        {variant.product_name} - {variant.name}
+                      </button>
+                    ))
+                  ) : (
+                    <div className="px-3 py-3 text-sm text-muted-foreground text-center">
+                      Tidak ada produk ditemukan
+                    </div>
+                  )}
+                </div>
+              </PopoverContent>
+            </Popover>
           </div>
 
           <div>
