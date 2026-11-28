@@ -184,3 +184,5 @@ MD5 view=pg_get_viewdef(oid,true), fungsi=pg_get_functiondef(oid). Query akhir s
 
 ## 5. Yang tidak terverifikasi / tidak dilakukan
 RPC sebagai owner terautentikasi, RLS lintas akun, cold-cache/concurrency, penyebab lonjakan waktu, quota dashboard Supabase, keberadaan file fisik dibanding metadata, pertumbuhan/bloat jangka panjang, checksum data sebelum/sesudah, equality/19 tes alokasi ulang, linter, dan build/UI tidak diuji ulang. Tidak ada perubahan src atau aplikasi, auth/sesi/pilihan toko, RLS/role/GRANT/REVOKE, objek profit, aturan/UTC/helper, data; semua operasi DB baca-saja. Dokumentasi proyek saja diperbarui. Tidak menampilkan data pribadi pelanggan/staf.
+
+- [x] Peringatan "Gagal terpotong stok" di checkout online bila pemotongan stok gagal (Sales.tsx)

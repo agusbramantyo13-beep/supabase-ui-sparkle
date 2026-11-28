@@ -8,6 +8,7 @@ import { Separator } from "@/components/ui/separator";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
+import { toast as sonnerToast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useStore } from "@/contexts/StoreContext";
 import { SplitPaymentInputs } from "@/components/SplitPaymentInputs";
@@ -853,13 +854,21 @@ export default function Sales() {
       if (itemsError) throw itemsError;
 
       // Reduce inventory stock (records sale history)
+      const failedStockItems: string[] = [];
       for (const item of cart) {
         const variantId = Number(item.product.id);
-        const { data: currentInventory } = await supabase
+        const itemLabel = `${item.product.product_name} - ${item.product.name}`;
+        const { data: currentInventory, error: inventoryQueryError } = await supabase
           .from('inventory')
           .select('quantity')
           .eq('variant_id', variantId)
           .maybeSingle();
+
+        if (inventoryQueryError) {
+          console.error("Error reading inventory:", inventoryQueryError);
+          failedStockItems.push(itemLabel);
+          continue;
+        }
 
         if (currentInventory) {
           try {
@@ -871,7 +880,11 @@ export default function Sales() {
             });
           } catch (invError) {
             console.error("Error updating inventory:", invError);
+            failedStockItems.push(itemLabel);
           }
+        } else {
+          console.error("Inventory row not found for variant:", variantId);
+          failedStockItems.push(itemLabel);
         }
       }
 
@@ -924,6 +937,15 @@ export default function Sales() {
         title: "Berhasil",
         description: successMessage + pointsMessage,
       });
+
+      if (failedStockItems.length > 0) {
+        // Separate toaster so the one-at-a-time success toast cannot replace this warning.
+        sonnerToast.error("Gagal terpotong stok", {
+          description: `Nota ${receiptNumber}. Gagal terpotong stok item: ${failedStockItems.join(", ")}. Hubungi developer BRAM.`,
+          duration: Infinity,
+          closeButton: true,
+        });
+      }
 
       resetAfterSale();
       
