@@ -33,7 +33,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { ShoppingBag, Plus, CheckCircle2, XCircle, Clock, TrendingDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ShoppingBag, Plus, CheckCircle2, XCircle, Clock, TrendingDown, ChevronLeft, ChevronRight, Ban } from "lucide-react";
 
 interface StoreExpense {
   id: string;
@@ -41,14 +41,18 @@ interface StoreExpense {
   description: string;
   expense_date: string;
   notes: string | null;
-  status: "pending" | "approved" | "rejected";
+  status: "pending" | "approved" | "rejected" | "cancelled";
   submitted_by: string | null;
   submitted_at: string;
   approved_by: string | null;
   approved_at: string | null;
   rejection_reason: string | null;
+  cancelled_by: string | null;
+  cancelled_at: string | null;
+  cancellation_reason: string | null;
   submitter_name?: string;
   approver_name?: string;
+  canceller_name?: string;
 }
 
 interface Summary {
@@ -109,6 +113,12 @@ export default function StoreExpenses() {
   const [rejectTarget, setRejectTarget] = useState<StoreExpense | null>(null);
   const [rejectReason, setRejectReason] = useState("");
 
+  // Cancel an already approved expense while retaining its approval history
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<StoreExpense | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelling, setCancelling] = useState(false);
+
   const loadSummary = async () => {
     if (!currentStore?.id) return;
     const { data, error } = await supabase.rpc("get_store_expenses_summary", {
@@ -150,6 +160,7 @@ export default function StoreExpenses() {
     rows.forEach((d: any) => {
       if (d.submitted_by) userIds.add(d.submitted_by);
       if (d.approved_by) userIds.add(d.approved_by);
+      if (d.cancelled_by) userIds.add(d.cancelled_by);
     });
 
     let profilesMap: Record<string, string> = {};
@@ -168,6 +179,7 @@ export default function StoreExpenses() {
         ...d,
         submitter_name: d.submitted_by ? profilesMap[d.submitted_by] || "Pengguna" : "-",
         approver_name: d.approved_by ? profilesMap[d.approved_by] || "Pengguna" : undefined,
+        canceller_name: d.cancelled_by ? profilesMap[d.cancelled_by] || "Pengguna" : undefined,
       }))
     );
   };
@@ -302,6 +314,44 @@ export default function StoreExpenses() {
     }
   };
 
+  const handleCancelApproved = async () => {
+    const reason = cancelReason.trim();
+    if (!user?.id || !currentStore?.id || !cancelTarget || !reason) return;
+
+    setCancelling(true);
+    try {
+      const { data, error } = await supabase
+        .from("store_expenses")
+        .update({
+          status: "cancelled",
+          cancelled_by: user.id,
+          cancelled_at: new Date().toISOString(),
+          cancellation_reason: reason,
+        })
+        .eq("id", cancelTarget.id)
+        .eq("store_id", currentStore.id)
+        .eq("status", "approved")
+        .select("id")
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error("Belanja sudah berubah atau tidak lagi berstatus disetujui.");
+
+      toast({ title: "Berhasil", description: "Belanja dibatalkan dan tidak lagi masuk saldo kas." });
+      setCancelOpen(false);
+      setCancelTarget(null);
+      setCancelReason("");
+      loadData();
+    } catch (err: any) {
+      toast({
+        title: "Gagal",
+        description: err.message || "Gagal membatalkan belanja",
+        variant: "destructive",
+      });
+    } finally {
+      setCancelling(false);
+    }
+  };
+
   const statusBadge = (status: string) => {
     if (status === "approved")
       return (
@@ -313,6 +363,12 @@ export default function StoreExpenses() {
       return (
         <Badge variant="destructive">
           <XCircle className="w-3 h-3 mr-1" /> Ditolak
+        </Badge>
+      );
+    if (status === "cancelled")
+      return (
+        <Badge variant="outline">
+          <Ban className="w-3 h-3 mr-1" /> Dibatalkan
         </Badge>
       );
     return (
@@ -500,6 +556,15 @@ export default function StoreExpenses() {
                               Alasan: {d.rejection_reason}
                             </p>
                           )}
+                          {d.status === "cancelled" && (
+                            <div className="mt-1 text-xs text-muted-foreground">
+                              {d.cancellation_reason && <p>Alasan: {d.cancellation_reason}</p>}
+                              <p>Dibatalkan oleh {d.canceller_name || "Pengguna"}</p>
+                              {d.cancelled_at && (
+                                <p>{new Date(d.cancelled_at).toLocaleString("id-ID", { dateStyle: "short", timeStyle: "short" })}</p>
+                              )}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell className="text-sm text-muted-foreground">
                           {d.approver_name || "-"}
@@ -533,6 +598,18 @@ export default function StoreExpenses() {
                                 <XCircle className="w-4 h-4 mr-1" /> Tolak
                               </Button>
                             </div>
+                          ) : isOwner && d.status === "approved" ? (
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => {
+                                setCancelTarget(d);
+                                setCancelReason("");
+                                setCancelOpen(true);
+                              }}
+                            >
+                              <Ban className="w-4 h-4 mr-1" /> Batalkan
+                            </Button>
                           ) : (
                             <span className="text-xs text-muted-foreground">-</span>
                           )}
@@ -596,6 +673,43 @@ export default function StoreExpenses() {
             </Button>
             <Button variant="destructive" onClick={handleReject}>
               Tolak Pengajuan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={cancelOpen}
+        onOpenChange={(open) => {
+          setCancelOpen(open);
+          if (!open) {
+            setCancelTarget(null);
+            setCancelReason("");
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Batalkan Belanja yang Disetujui?</DialogTitle>
+            <DialogDescription>
+              {cancelTarget && `${cancelTarget.description} — ${formatRupiah(Number(cancelTarget.amount))}. `}
+              Catatan persetujuan tetap tersimpan; pembatalan akan mengeluarkan nominal ini dari jumlah belanja disetujui.
+            </DialogDescription>
+          </DialogHeader>
+          <div>
+            <Label>Alasan Pembatalan *</Label>
+            <Textarea
+              placeholder="Contoh: persetujuan tidak sengaja..."
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCancelOpen(false)} disabled={cancelling}>
+              Kembali
+            </Button>
+            <Button variant="destructive" onClick={handleCancelApproved} disabled={cancelling || !cancelReason.trim()}>
+              {cancelling ? "Membatalkan..." : "Konfirmasi Pembatalan"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -193,6 +193,9 @@ export type Database = {
           amount: number
           approved_at: string | null
           approved_by: string | null
+          cancellation_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
           created_at: string
           deposit_date: string
           id: string
@@ -208,6 +211,9 @@ export type Database = {
           amount: number
           approved_at?: string | null
           approved_by?: string | null
+          cancellation_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           created_at?: string
           deposit_date?: string
           id?: string
@@ -223,6 +229,9 @@ export type Database = {
           amount?: number
           approved_at?: string | null
           approved_by?: string | null
+          cancellation_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           created_at?: string
           deposit_date?: string
           id?: string
@@ -1460,6 +1469,9 @@ export type Database = {
           amount: number
           approved_at: string | null
           approved_by: string | null
+          cancellation_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
           created_at: string
           description: string
           expense_date: string
@@ -1476,6 +1488,9 @@ export type Database = {
           amount: number
           approved_at?: string | null
           approved_by?: string | null
+          cancellation_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           created_at?: string
           description: string
           expense_date?: string
@@ -1492,6 +1507,9 @@ export type Database = {
           amount?: number
           approved_at?: string | null
           approved_by?: string | null
+          cancellation_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           created_at?: string
           description?: string
           expense_date?: string
